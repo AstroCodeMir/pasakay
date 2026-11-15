@@ -1,0 +1,10 @@
+import {describe,expect,it} from 'vitest'; import {loginSchema,registerSchema} from './auth-schemas.js'; process.env.NODE_ENV='test'; process.env.JWT_SECRET='test-only-secret-that-is-long-enough-for-tests-123456789'; const {parseConfig}=await import('./config.js'); const {normalizeEmail}=await import('./auth-service.js');
+describe('authentication security boundaries',()=>{
+ it('rejects privileged roles from public registration',()=>{expect(registerSchema.safeParse({fullName:'Test Passenger',email:'passenger@example.com',password:'correct horse battery staple',role:'SUPER_ADMIN'}).success).toBe(false);});
+ it('accepts registration without role for PASSENGER provisioning',()=>{const result=registerSchema.safeParse({fullName:'Test Passenger',email:'passenger@example.com',password:'correct horse battery staple'}); expect(result.success).toBe(true);});
+ it('does not accept malformed login input',()=>{expect(loginSchema.safeParse({email:'bad',password:''}).success).toBe(false);});
+ it('rejects missing, weak, and placeholder production secrets',()=>{expect(()=>parseConfig({NODE_ENV:'production'})).toThrow(); expect(()=>parseConfig({NODE_ENV:'production',JWT_SECRET:'short'})).toThrow(); expect(()=>parseConfig({NODE_ENV:'production',JWT_SECRET:'replace-with-a-long-random-secret'.padEnd(64,'x')})).toThrow();});
+ it('accepts an explicit strong production secret and normalizes CORS origins',()=>{const result=parseConfig({NODE_ENV:'production',DATABASE_MODE:'required',JWT_SECRET:'a'.repeat(64),CORS_ORIGINS:'https://pasakay.example/, https://admin.pasakay.example/'}); expect(result.CORS_ORIGINS).toEqual(['https://pasakay.example','https://admin.pasakay.example']);});
+ it('normalizes email casing and whitespace in the service layer',()=>{expect(normalizeEmail('  Passenger@Example.COM ')).toBe('passenger@example.com');});
+ it.each(['*','ftp://example.com','https://example.com/path','https://example.com/?x=1','https://user:pass@example.com','not-an-origin'])('rejects invalid CORS origin %s',(origin)=>{expect(()=>parseConfig({NODE_ENV:'test',JWT_SECRET:'test-only-secret-that-is-long-enough-for-tests-123456789',CORS_ORIGINS:origin})).toThrow();});
+});
