@@ -1,0 +1,59 @@
+services:
+  mysql-test:
+    extends:
+      file: docker-compose.test.yml
+      service: mysql-test
+    ports: !override
+      - "3308:3306"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile.dev
+    working_dir: /workspace
+    environment:
+      NODE_ENV: development
+      API_PORT: 4000
+      MYSQL_HOST: mysql-test
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: pasakay_test
+      MYSQL_USER: pasakay_test
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-pasakay_test_local_only}
+      DATABASE_MODE: required
+      JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me-please-123456789}
+      JWT_ISSUER: pasakay-api
+      JWT_AUDIENCE: pasakay-web
+      CORS_ORIGINS: http://localhost:3000
+    ports:
+      - "4000:4000"
+    volumes:
+      - .:/workspace
+      - pasakay_node_modules:/workspace/node_modules
+      - pasakay_api_node_modules:/workspace/apps/api/node_modules
+    depends_on:
+      mysql-test:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile.dev
+    working_dir: /workspace
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/workspace
+      - pasakay_node_modules:/workspace/node_modules
+      - pasakay_web_node_modules:/workspace/apps/web/node_modules
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  pasakay_mysql_test_data:
+  pasakay_node_modules:
+  pasakay_api_node_modules:
+  pasakay_web_node_modules:
