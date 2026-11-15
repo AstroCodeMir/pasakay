@@ -21,6 +21,10 @@ Sequelize models will map operators, ports, routes, vessels, trips, fares, booki
 
 JWT authentication will be introduced with server-side RBAC and operator/assignment scoping. Passwords will use a vetted password hash. Secrets come only from environment configuration. Helmet, CORS, bounded JSON bodies, structured logs, and audit events are the baseline. QR payloads will contain opaque booking references, never passenger PII.
 
+Phase 2 authentication uses Argon2id password hashes, short-lived JWT access tokens, and database-backed refresh sessions. Refresh tokens are stored only as SHA-256 hashes; rotation occurs under a row lock and reuse revokes the entire session family. Scope assignments are stored in `scope_assignments` and enforced by API middleware for operator, port, and LGU resources. Public registration rejects role fields and always provisions PASSENGER accounts. Initial privileged accounts must be provisioned offline or by a controlled administrator workflow; there is no public SUPER_ADMIN endpoint.
+
+Production requires an explicit random `JWT_SECRET` of at least 64 characters, fixed JWT issuer/audience validation, and an explicit `CORS_ORIGINS` allowlist. Authentication routes use route-specific rate limits. Migrations are executed through the API workspace migration scripts and tracked in `SequelizeMeta`; schema synchronization with `alter` is not used.
+
 ## Environment
 
 `.env.example` documents local configuration. `.env` is ignored. Database authentication is attempted by the API at startup, but a missing local MySQL server currently produces a warning rather than preventing the health endpoint from running.
